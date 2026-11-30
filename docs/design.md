@@ -177,6 +177,13 @@ Source material: [ui-debate-verdict.md](ui-debate-verdict.md) (the UI/UX rulings
 - Generated on the backend. Values are written as literals Postgres accepts for the column type (verified by round-tripping every type in the seed data, arrays with NULLs, 2-D arrays, intervals with months, NaN). A value cut by the buffer's safety limit is **refused**, never exported as if complete.
 - Later: **whole table → file** bypassing the grid and the cap via `COPY … TO STDOUT`.
 
+### Dump (pg_dump)
+
+- **Dump database…** (connection menu, right-click a connection, palette) and **Dump schema…** (right-click a schema in the tree): structure and data / structure only / data only, as an SQL script (`.sql`) or a custom archive (`.dump`, for `pg_restore`), into a file picked with the OS Save dialog (or a typed path).
+- **The user's own pg_dump**, not a bundled one: on PATH or in the usual install folders (EDB `PostgreSQL\<v>\bin`, pgAdmin's `runtime`, Debian's `/usr/lib/postgresql/<v>/bin`, Homebrew, Postgres.app), newest version first; the dialog shows which, or how to get one, and takes an explicit path (`YADBC_PG_DUMP` too). Only a file named `pg_dump` is ever started. A pg_dump older than the server is refused up front (pg_dump can't dump newer servers).
+- Connects like yadbc does: through the connection's tunnel, with its saved or shared login; the password goes in `PGPASSWORD`, never on the command line.
+- A job the dialog polls (`--verbose` lines as progress, file size, tables written). Cancel kills it; a cancelled or failed dump deletes its half-written file. pg_dump is tied to yadbc's lifetime (Windows job object) like the tunnels.
+
 ## 8. Catalog and autocomplete
 
 - **Catalog pool:** a small (2-connection), server-enforced read-only pool per connection, separate from tab sessions — schema browsing and source lookups never run inside or wait behind a tab's transaction.
@@ -386,7 +393,7 @@ Overrides of the debate verdict: **desktop window from day one** (so the shortcu
 └──────────────────────────────────────────────────────────────────────────┘
 ```
 - **Sidebar:** connection switcher on top, then a Schema · History · Saved segmented control, and a tree that follows the active tab. Ctrl+B collapses it.
-- **Tabs:** editor, data and activity tabs share one strip. A tab is bound to a connection and shows its env colour.
+- **Tabs:** editor, data and activity tabs share one strip. A tab is bound to a connection and shows its env colour. Middle-click closes one; right-click: Close · Close others · Close tabs to the right · Close all. Bulk closes go tab by tab, so each one with staged edits asks, and Cancel stops the rest.
 - **Results header** (fixed 30px): counts and timing (query/fetch split in a tooltip), one chip per result set, a Messages chip, the edits pill and Copy as…. Right-clicking a chip pins it.
 - **Status bar** (22px): the session's real state as reported by Postgres. Values that are at their default are muted; anything unusual stands out (role differs, non-default `search_path`, open or failed transaction, read-only). The tx state comes from ReadyForQuery; a background probe after each batch, never blocking results, refreshes role, `search_path` and read-only.
 - **Drawer** (right, 440px, overlays the content by default, can be pinned so it pushes the layout): one view at a time, Cell · Explain · Edits · (later AI). Esc closes it.

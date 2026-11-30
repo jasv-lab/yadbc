@@ -1,3 +1,4 @@
+import { DumpLauncher } from '../dump/dump-dialog'
 import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem } from '@angular/cdk/menu'
 import {
   ChangeDetectionStrategy,
@@ -156,6 +157,9 @@ function compact(n: number): string {
         <button cdkMenuItem class="menu-item" (cdkMenuItemTriggered)="editTable(node.schema, null)">
           New table…
         </button>
+        <button cdkMenuItem class="menu-item" (cdkMenuItemTriggered)="dumpSchema(node.schema)">
+          Dump schema…
+        </button>
         <div class="menu-sep"></div>
         <button cdkMenuItem class="menu-item" (cdkMenuItemTriggered)="refresh()">Refresh schema</button>
       </div>
@@ -243,6 +247,7 @@ export class SchemaTree {
 
   private readonly catalog = inject(Catalog)
   private readonly actions = inject(SchemaActions)
+  private readonly dump = inject(DumpLauncher)
   private readonly workspace = inject(Workspace)
   private readonly list = viewChild.required<ElementRef<HTMLDivElement>>('list')
 
@@ -621,6 +626,11 @@ export class SchemaTree {
   protected editTable(schema: string, table: string | null) {
     const conn = this.connection()
     if (conn) this.actions.editTable(conn, schema, table)
+  }
+
+  protected dumpSchema(schema: string) {
+    const c = this.connection()
+    if (c) this.dump.open(c, schema)
   }
 
   protected visualize(schema: string) {

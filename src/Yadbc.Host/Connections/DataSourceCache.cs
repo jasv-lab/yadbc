@@ -32,6 +32,19 @@ public sealed class DataSourceCache(ConnectionStore store, SecretStore secrets, 
         Open(connectionId, () => Catalog(connectionId).OpenConnectionAsync(ct), ct);
 
     /// <summary>
+    /// Where an outside client (pg_dump) connects, and with what password: brings the tunnel up and
+    /// fetches a shared login first, exactly like opening a connection does.
+    /// </summary>
+    public async Task<(string Host, int Port, string? Password)> ClientEndpointAsync(string connectionId, CancellationToken ct)
+    {
+        var profile = Profile(connectionId);
+        await tunnels.EnsureAsync(profile, ct);
+        await logins.EnsureAsync(connectionId, ct);
+        var (host, port) = tunnels.Endpoint(profile);
+        return (host, port, secrets.GetPassword(connectionId));
+    }
+
+    /// <summary>
     /// Tunnel up, shared login cached, then open. A shared login Postgres rejects (it was rotated) is
     /// fetched from the broker once more and the open retried with it.
     /// </summary>

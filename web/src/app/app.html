@@ -44,6 +44,8 @@
             [title]="t.title"
             (click)="workspace.activeTabId.set(t.id)"
             (auxclick)="$event.button === 1 && closeTab(t)"
+            [cdkContextMenuTriggerFor]="tabMenu"
+            [cdkContextMenuTriggerData]="{ $implicit: t }"
           >
             @if (t.kind === 'activity') {
               <y-icon name="activity" [size]="12" class="shrink-0" [class]="envText[t.connection.env]" />
@@ -102,6 +104,31 @@
           <y-icon name="chevron-down" [size]="14" />
         </button>
       }
+      <ng-template #tabMenu let-t>
+        <div cdkMenu class="menu min-w-[200px]">
+          <button cdkMenuItem class="menu-item" (cdkMenuItemTriggered)="closeTab(t)">
+            Close <span class="menu-key">Ctrl+W</span>
+          </button>
+          <button
+            cdkMenuItem
+            class="menu-item"
+            [cdkMenuItemDisabled]="workspace.tabs().length < 2"
+            (cdkMenuItemTriggered)="closeOthers(t)"
+          >
+            Close others
+          </button>
+          <button
+            cdkMenuItem
+            class="menu-item"
+            [cdkMenuItemDisabled]="workspace.tabs().at(-1) === t"
+            (cdkMenuItemTriggered)="closeToTheRight(t)"
+          >
+            Close tabs to the right
+          </button>
+          <div class="menu-sep"></div>
+          <button cdkMenuItem class="menu-item" (cdkMenuItemTriggered)="closeAll()">Close all</button>
+        </div>
+      </ng-template>
       <ng-template #allTabs>
         <div cdkMenu class="menu max-h-[60vh] overflow-y-auto">
           @for (t of workspace.tabs(); track t.id) {

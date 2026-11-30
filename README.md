@@ -107,6 +107,10 @@ Explain a query (Ctrl+E) and missing indexes show up next to the plan; the activ
 - **pg_stat_statements** (workload view): `shared_preload_libraries = 'pg_stat_statements'`, restart, then `CREATE EXTENSION pg_stat_statements;` in the database.
 - **HypoPG** (proof): install the `postgresql-<version>-hypopg` package, then `CREATE EXTENSION hypopg;`. yadbc then creates each suggested index *hypothetically* (nothing is built), re-plans, and shows the real cost difference. Without it the suggestions are heuristics, marked unverified.
 
+### Dump
+
+Right-click a schema → **Dump schema…**, or a connection → **Dump database…**: an SQL script or a `pg_restore` archive, structure and/or data. It runs your own `pg_dump` (yadbc doesn't ship one): it finds one on PATH, in the PostgreSQL install folder, or pgAdmin's, and needs one at least as new as the server. No pg_dump? Install the PostgreSQL client tools, or pgAdmin.
+
 ### AI assistant
 
 Ctrl+I opens it in the drawer. Point it at any OpenAI-compatible endpoint (OpenAI, a LiteLLM proxy, vLLM, Ollama…: an endpoint URL, a key if it needs one, a model). It sees the statement under your cursor, its error and plan, and the schema of the tables involved — never result rows. Suggested SQL is only ever inserted, never run.

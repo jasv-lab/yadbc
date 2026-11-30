@@ -14,6 +14,20 @@ public static class DesktopWindow
         return true;
     }
 
+    /// <summary>
+    /// The OS's Save dialog over the window. Null when there's no window (headless: the UI asks for a
+    /// typed path instead) or the user cancelled — <paramref name="hasWindow"/> tells which.
+    /// </summary>
+    public static async Task<(bool hasWindow, string? path)> ChooseSaveFileAsync(string title, string suggestedName, string filterName, string extension)
+    {
+        if (_window is not { } window) return (false, null);
+        var start = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), suggestedName);
+        var path = await window.ShowSaveFileAsync(title, start, [(filterName, [$"*{extension}"])]);
+        if (string.IsNullOrWhiteSpace(path)) return (true, null);
+        // Some platforms hand back the name without the filter's extension.
+        return (true, Path.HasExtension(path) ? path : path + extension);
+    }
+
     public static void Run(string url)
     {
         var window = _window = new PhotinoWindow()

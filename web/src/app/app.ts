@@ -1,5 +1,5 @@
 import { Dialog } from '@angular/cdk/dialog'
-import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu'
+import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu'
 import {
   ChangeDetectionStrategy,
   Component,
@@ -14,6 +14,7 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop'
 import { interval, map } from 'rxjs'
 import { ConnectionDialog } from './connections/connection-dialog'
+import { DumpLauncher } from './dump/dump-dialog'
 import { CatalogDialog } from './sharing/catalog-dialog'
 import { ShareDialog } from './sharing/share-dialog'
 import { Sharing } from './sharing/sharing'
@@ -69,6 +70,7 @@ const ENV_EDGE = { local: 'border-t-env-local', dev: 'border-t-env-dev', prod: '
     CdkMenu,
     CdkMenuItem,
     CdkMenuTrigger,
+    CdkContextMenuTrigger,
   ],
   // minmax(0,1fr): an implicit `auto` column would grow to the content's min width (grid + pinned drawer).
   host: { class: 'grid h-screen grid-cols-[minmax(0,1fr)] grid-rows-[1fr_22px] select-none' },
@@ -88,6 +90,7 @@ export class App {
   private readonly catalog = inject(Catalog)
   private readonly session = inject(Session)
   protected readonly blocking = inject(BlockingWatch)
+  private readonly dumps = inject(DumpLauncher)
   protected readonly updates = inject(Updates)
 
   /** A tab other than the one shown is blocking others: say so in the status bar. */
@@ -211,6 +214,24 @@ export class App {
         shortcut: 'Ctrl+W',
         when: () => !!any(),
         run: () => this.closeTab(any()!),
+      },
+      {
+        id: 'dump.database',
+        label: 'Dump database…',
+        when: () => !!any(),
+        run: () => this.dumps.open(any()!.connection),
+      },
+      {
+        id: 'tab.closeOthers',
+        label: 'Close other tabs',
+        when: () => !!any() && this.workspace.tabs().length > 1,
+        run: () => this.closeOthers(any()!),
+      },
+      {
+        id: 'tab.closeAll',
+        label: 'Close all tabs',
+        when: () => !!any(),
+        run: () => this.closeAll(),
       },
       {
         id: 'ai.open',
@@ -490,12 +511,40 @@ export class App {
     else this.workspace.openTab(c)
   }
 
-  protected async closeTab(tab: WorkTab) {
-    if (tab.kind !== 'editor') return this.workspace.closeTab(tab)
-    if (!(await this.settleEdits(tab, 'Closing the tab discards its results'))) return
+  /** False when the user kept the tab (Cancel on its staged edits). */
+  protected async closeTab(tab: WorkTab): Promise<boolean> {
+    if (tab.kind !== 'editor') {
+      this.workspace.closeTab(tab)
+      return true
+    }
+    if (!(await this.settleEdits(tab, 'Closing the tab discards its results'))) return false
     this.edits.discardFor(tab)
     this.editor()?.dropTab(tab.id)
     this.workspace.closeTab(tab)
+    return true
+  }
+
+  /** One at a time, so each tab with staged edits asks; Cancel on one stops the rest. */
+  private async closeTabs(tabs: WorkTab[]) {
+    for (const t of tabs) {
+      this.workspace.activeTabId.set(t.id) // the edits prompt is about the tab you can see
+      if (!(await this.closeTab(t))) return
+    }
+  }
+
+  protected async closeOthers(keep: WorkTab) {
+    await this.closeTabs(this.workspace.tabs().filter((t) => t !== keep))
+    if (this.workspace.tabs().includes(keep)) this.workspace.activeTabId.set(keep.id)
+  }
+
+  protected async closeToTheRight(from: WorkTab) {
+    const tabs = this.workspace.tabs()
+    await this.closeTabs(tabs.slice(tabs.indexOf(from) + 1))
+    if (this.workspace.tabs().includes(from)) this.workspace.activeTabId.set(from.id)
+  }
+
+  protected closeAll() {
+    return this.closeTabs([...this.workspace.tabs()])
   }
 
   /** The diagram of the schema the tree has selected, else public, else the first one. */

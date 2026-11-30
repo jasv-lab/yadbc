@@ -10,6 +10,7 @@ import { SnippetList } from '../snippets/snippet-list'
 import { Icon } from '../ui/icon'
 import { NgTemplateOutlet } from '@angular/common'
 import { initials } from '../sharing/sharing'
+import { DumpLauncher } from '../dump/dump-dialog'
 
 const ENV_DOT = { local: 'bg-env-local', dev: 'bg-env-dev', prod: 'bg-env-prod' } as const
 
@@ -155,6 +156,9 @@ const ENV_DOT = { local: 'bg-env-local', dev: 'bg-env-dev', prod: 'bg-env-prod' 
           <button cdkMenuItem class="menu-item" (cdkMenuItemTriggered)="commands.execute('compare.open')">
             <y-icon name="compare" [size]="13" /> Compare schema with…
           </button>
+          <button cdkMenuItem class="menu-item" (cdkMenuItemTriggered)="dump.open(c)">
+            <y-icon name="download" [size]="13" /> Dump database…
+          </button>
           @if (!c.shared) {
             <button cdkMenuItem class="menu-item" (cdkMenuItemTriggered)="share.emit(c)">
               <y-icon name="link" [size]="13" /> Share {{ c.name }}…
@@ -180,6 +184,9 @@ const ENV_DOT = { local: 'bg-env-local', dev: 'bg-env-dev', prod: 'bg-env-prod' 
       <div cdkMenu class="menu min-w-[200px]">
         <button cdkMenuItem class="menu-item" (cdkMenuItemTriggered)="edit.emit(c)">
           <y-icon name="edit" [size]="13" /> Edit {{ c.name }}…
+        </button>
+        <button cdkMenuItem class="menu-item" (cdkMenuItemTriggered)="dump.open(c)">
+          <y-icon name="download" [size]="13" /> Dump database…
         </button>
         @if (!c.shared || (c.shared.canEdit && !c.shared.orphaned)) {
           <button cdkMenuItem class="menu-item" (cdkMenuItemTriggered)="share.emit(c)">
@@ -307,6 +314,7 @@ export class Sidebar {
 
   protected readonly connections = inject(Connections)
   protected readonly commands = inject(Commands)
+  protected readonly dump = inject(DumpLauncher)
   protected readonly envDot = ENV_DOT
   protected readonly initials = initials
   protected readonly view = signal<'schema' | 'history' | 'snippets'>('schema')

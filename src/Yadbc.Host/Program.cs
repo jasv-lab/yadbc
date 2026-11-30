@@ -10,6 +10,7 @@ using Yadbc.Host.Ai;
 using Yadbc.Host.Navigation;
 using Yadbc.Host.Catalog;
 using Yadbc.Host.Connections;
+using Yadbc.Host.Dump;
 using Yadbc.Host.Editing;
 using Yadbc.Host.Export;
 using Yadbc.Host.History;
@@ -70,6 +71,7 @@ public static class Program
         builder.Services.AddSingleton<SharedSnippets>();
         builder.Services.AddSingleton<DataSourceCache>();
         builder.Services.AddSingleton<WindowEvents>();
+        builder.Services.AddSingleton<Dumps>();
         builder.Services.AddSingleton<QuerySocketHandler>();
         builder.Services.AddSingleton<ResultStore>();
         builder.Services.AddSingleton<HistoryStore>();
@@ -94,6 +96,7 @@ public static class Program
         app.MapGet("/api/ping", () => Results.Ok(new { ok = true }));
         app.MapConnectionEndpoints();
         app.MapExportEndpoints();
+        app.MapDumpEndpoints();
         app.MapEditEndpoints();
         app.MapCatalogEndpoints();
         app.MapHistoryEndpoints();
