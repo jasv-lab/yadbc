@@ -67,17 +67,19 @@
             }
             @if (t.kind === 'editor' && t.session(); as s) {
               @if (s.readOnly || t.connection.env === 'prod') {
+                <!-- Words, not just a lock glyph: closed vs open lock at 12 px read the same. -->
                 <button
-                  class="icon-btn h-[18px] w-[18px]"
-                  [class.text-env-prod]="!s.readOnly"
+                  class="lock-pill"
+                  [class.lock-pill-writable]="!s.readOnly"
                   [title]="
                     s.readOnly
-                      ? 'Read-only session · click to allow writes'
-                      : 'Writes allowed · click to make read-only'
+                      ? 'Read-only: writes are refused · click to allow writes'
+                      : 'Writes allowed on prod · click to make read-only'
                   "
                   (click)="$event.stopPropagation(); toggleLock(t)"
                 >
-                  <y-icon [name]="s.readOnly ? 'lock' : 'unlock'" [size]="12" />
+                  <y-icon [name]="s.readOnly ? 'lock' : 'unlock'" [size]="11" />
+                  {{ s.readOnly ? 'read-only' : 'writable' }}
                 </button>
               }
             }
@@ -237,9 +239,17 @@
     }
     @if (t.kind === 'editor') {
       @if (t.session()?.readOnly) {
-        <span class="rounded bg-sunken px-1.5 text-muted">READ ONLY</span>
+        <button class="lock-pill" title="Writes are refused · click to allow writes" (click)="toggleLock(t)">
+          <y-icon name="lock" [size]="11" /> READ-ONLY
+        </button>
       } @else if (t.connection.env === 'prod') {
-        <span class="rounded bg-env-prod/15 px-1.5 text-env-prod">WRITES ENABLED</span>
+        <button
+          class="lock-pill lock-pill-writable"
+          title="Writes allowed on prod · click to make read-only"
+          (click)="toggleLock(t)"
+        >
+          <y-icon name="unlock" [size]="11" /> WRITABLE
+        </button>
       }
       @if (t.status() === 'connecting') {
         <span>Connecting…</span>

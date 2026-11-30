@@ -1,4 +1,4 @@
-import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu'
+import { CdkContextMenuTrigger, CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu'
 import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core'
 import { Connections } from '../connections/connections'
 import { Commands } from '../core/commands'
@@ -29,13 +29,16 @@ const ENV_DOT = { local: 'bg-env-local', dev: 'bg-env-dev', prod: 'bg-env-prod' 
     CdkMenu,
     CdkMenuItem,
     CdkMenuTrigger,
+    CdkContextMenuTrigger,
   ],
   host: { class: 'flex w-[260px] shrink-0 flex-col border-r border-line bg-sunken' },
   template: `
-    <div class="p-2">
+    <div class="flex gap-1 p-2">
       <button
         class="switcher"
         [cdkMenuTriggerFor]="switcherMenu"
+        [cdkContextMenuTriggerFor]="current() ? connMenu : null"
+        [cdkContextMenuTriggerData]="{ $implicit: current() }"
         [title]="current() ? describe(current()!) : 'Choose a connection'"
       >
         @if (current(); as c) {
@@ -48,6 +51,12 @@ const ENV_DOT = { local: 'bg-env-local', dev: 'bg-env-dev', prod: 'bg-env-prod' 
         }
         <y-icon name="chevrons-up-down" [size]="13" class="text-faint" />
       </button>
+      @if (current(); as c) {
+        <!-- Out in the open: renaming or fixing a connection shouldn't take a hunt through the menu. -->
+        <button class="edit-btn" title="Edit connection (name, host, login…)" (click)="edit.emit(c)">
+          <y-icon name="edit" [size]="13" />
+        </button>
+      }
     </div>
 
     @if (current(); as c) {
@@ -86,7 +95,14 @@ const ENV_DOT = { local: 'bg-env-local', dev: 'bg-env-dev', prod: 'bg-env-prod' 
             <div class="group-label">{{ g.name ?? 'Other' }}</div>
           }
           @for (c of g.connections; track c.id) {
-            <button class="conn-row" [class.indented]="!!g.name" (click)="open.emit(c)" [title]="describe(c)">
+            <button
+              class="conn-row"
+              [class.indented]="!!g.name"
+              (click)="open.emit(c)"
+              [title]="describe(c)"
+              [cdkContextMenuTriggerFor]="connMenu"
+              [cdkContextMenuTriggerData]="{ $implicit: c }"
+            >
               <span class="size-2 shrink-0 rounded-full" [class]="envDot[c.env]"></span>
               <span class="min-w-0 flex-1 truncate text-left">{{ c.name }}</span>
               <span class="env-label">{{ c.env }}</span>
@@ -129,14 +145,15 @@ const ENV_DOT = { local: 'bg-env-local', dev: 'bg-env-dev', prod: 'bg-env-prod' 
           <y-icon name="database" [size]="13" /> Shared connections…
         </button>
         @if (current(); as c) {
+          <div class="menu-sep"></div>
+          <button cdkMenuItem class="menu-item" (cdkMenuItemTriggered)="edit.emit(c)">
+            <y-icon name="edit" [size]="13" /> Edit {{ c.name }}…
+          </button>
           <button cdkMenuItem class="menu-item" (cdkMenuItemTriggered)="activity.emit(c)">
             <y-icon name="activity" [size]="13" /> Activity and locks
           </button>
           <button cdkMenuItem class="menu-item" (cdkMenuItemTriggered)="commands.execute('compare.open')">
             <y-icon name="compare" [size]="13" /> Compare schema with…
-          </button>
-          <button cdkMenuItem class="menu-item" (cdkMenuItemTriggered)="edit.emit(c)">
-            <y-icon name="edit" [size]="13" /> Edit {{ c.name }}…
           </button>
           @if (!c.shared) {
             <button cdkMenuItem class="menu-item" (cdkMenuItemTriggered)="share.emit(c)">
@@ -155,6 +172,23 @@ const ENV_DOT = { local: 'bg-env-local', dev: 'bg-env-dev', prod: 'bg-env-prod' 
             <y-icon name="trash" [size]="13" /> {{ c.shared ? 'Uninstall' : 'Delete' }} {{ c.name }}…
           </button>
         }
+      </div>
+    </ng-template>
+
+    <!-- Right-click on a connection (the switcher or a row in the list). -->
+    <ng-template #connMenu let-c>
+      <div cdkMenu class="menu min-w-[200px]">
+        <button cdkMenuItem class="menu-item" (cdkMenuItemTriggered)="edit.emit(c)">
+          <y-icon name="edit" [size]="13" /> Edit {{ c.name }}…
+        </button>
+        @if (!c.shared || (c.shared.canEdit && !c.shared.orphaned)) {
+          <button cdkMenuItem class="menu-item" (cdkMenuItemTriggered)="share.emit(c)">
+            <y-icon name="link" [size]="13" /> {{ c.shared ? 'Sharing settings…' : 'Share ' + c.name + '…' }}
+          </button>
+        }
+        <button cdkMenuItem class="menu-item" (cdkMenuItemTriggered)="remove.emit(c)">
+          <y-icon name="trash" [size]="13" /> {{ c.shared ? 'Uninstall' : 'Delete' }} {{ c.name }}…
+        </button>
       </div>
     </ng-template>
 
@@ -206,7 +240,8 @@ const ENV_DOT = { local: 'bg-env-local', dev: 'bg-env-dev', prod: 'bg-env-prod' 
     }
     .switcher {
       display: flex;
-      width: 100%;
+      min-width: 0;
+      flex: 1;
       height: 32px;
       align-items: center;
       gap: 8px;
@@ -217,6 +252,21 @@ const ENV_DOT = { local: 'bg-env-local', dev: 'bg-env-dev', prod: 'bg-env-prod' 
     }
     .switcher:hover {
       border-color: var(--border-strong);
+    }
+    .edit-btn {
+      display: grid;
+      width: 32px;
+      height: 32px;
+      flex-shrink: 0;
+      place-items: center;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-raised);
+      color: var(--fg-muted);
+    }
+    .edit-btn:hover {
+      border-color: var(--border-strong);
+      color: var(--fg);
     }
     .seg {
       flex: 1;

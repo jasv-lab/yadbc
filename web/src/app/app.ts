@@ -300,7 +300,7 @@ export class App {
       },
       {
         id: 'connection.edit',
-        label: 'Edit current connection',
+        label: 'Edit or rename current connection',
         when: () => !!any(),
         run: () => this.editConnection(any()!.connection),
       },

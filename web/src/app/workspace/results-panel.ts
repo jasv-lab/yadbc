@@ -134,7 +134,9 @@ import { QuickChart } from '../chart/quick-chart'
           <span>{{ n }} {{ n === 1 ? 'change' : 'changes' }}</span>
           <button [title]="commands.tooltip('edits.review')" (click)="review()">Review</button>
           <button (click)="discardEdits()">Discard</button>
-          <button class="font-medium" (click)="applyEdits()">Apply</button>
+          <button class="font-medium" [title]="commands.tooltip('edits.apply')" (click)="applyEdits()">
+            Apply
+          </button>
         </div>
       }
       @if (t.notices().length) {
@@ -534,7 +536,14 @@ export class ResultsPanel {
         when: hasEdits,
         run: () => this.review(),
       },
-      { id: 'edits.apply', label: 'Apply staged edits', when: hasEdits, run: () => this.applyEdits() },
+      {
+        id: 'edits.apply',
+        label: 'Apply staged edits',
+        shortcut: 'F6',
+        // A cell still being typed in counts: F6 stages it first, then applies.
+        when: () => hasEdits() || !!this.grid()?.isEditing(),
+        run: () => this.applyEdits(),
+      },
       { id: 'edits.discard', label: 'Discard staged edits', when: hasEdits, run: () => this.discardEdits() },
     )
     const hasResult = () => !!this.active()
@@ -620,6 +629,8 @@ export class ResultsPanel {
   protected applyEdits() {
     const r = this.active()
     if (!r) return
+    this.grid()?.commitPendingEdit()
+    if (!this.edits.for(r.resultId).count()) return
     this.edits.apply(this.tab(), r).subscribe((o) => {
       this.edits.say(o.message, !o.ok)
       // A failure is easier to understand next to the SQL that failed.

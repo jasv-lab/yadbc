@@ -1521,6 +1521,18 @@ export class ResultGrid {
     )
   }
 
+  /** True while a cell's editor is open (typed but not committed yet). */
+  isEditing(): boolean {
+    return !!this.editing
+  }
+
+  /** Stages what's typed in an open cell editor, so Apply (F6) includes it. */
+  commitPendingEdit() {
+    if (!this.editing) return
+    this.commitEdit()
+    this.viewport.focus()
+  }
+
   /** Current range selection, for export scope. */
   selection() {
     return this.selectionRect()

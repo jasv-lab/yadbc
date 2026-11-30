@@ -142,7 +142,7 @@ Source material: [ui-debate-verdict.md](ui-debate-verdict.md) (the UI/UX rulings
 - **What's editable** comes from the row description (table OID + attnum per column): a column is editable when its table's full primary key is in the result; computed columns never are. Adding/deleting rows needs a single-table result. Read-only cells say why (tooltip/message), up front.
 - **Keys:** F2, Enter, double-click or just typing starts editing (the editor gets the full value, not the grid's 500-char window). Enter commits and moves down, Tab moves right, Shift+Enter is a newline, Esc cancels. Ctrl+D sets NULL (on a whole selection too), Delete marks/unmarks rows, Alt+Insert adds a row (editing starts on the first non-key column), Ctrl+Z undoes the last staged change.
 - **Staged, not live:** edited cells are amber (tooltip: old value), deleted rows struck through, new rows marked `+` with untouched columns shown as `default`. The header pill reads `3 changes · Review · Discard · Apply`.
-- **Review** (Ctrl+S) opens the drawer's Edits view with the exact SQL Apply runs.
+- **Review** (Ctrl+S) opens the drawer's Edits view with the exact SQL Apply runs. **F6** applies straight away (a cell still being typed in is staged first).
 - **Apply** runs on the tab's own session as one unit: `BEGIN … COMMIT`, or — if you already have a transaction open in that tab — a savepoint, so the edits join your transaction instead of committing it behind your back.
   - Every statement must affect exactly one row. UPDATEs also check the old values (`… AND col IS NOT DISTINCT FROM 'old'`; text comparison for `json` and other types without equality), so a row changed by someone else fails the batch.
   - Any failure (conflict, invalid value, constraint) rolls back everything, keeps the staged edits and highlights the offending row; Postgres' own message is shown.
@@ -422,6 +422,7 @@ Overrides of the debate verdict: **desktop window from day one** (so the shortcu
 | Inspect cell / open FK target | Space / F4 |
 | Copy (TSV) / Copy as… | Ctrl+C / Ctrl+Shift+C |
 | Review edits (grid) / save query (editor) | Ctrl+S |
+| Apply staged edits | F6 |
 | Set NULL / add row / undo staged edit | Ctrl+D / Alt+Insert / Ctrl+Z |
 
 ### Looks
