@@ -79,8 +79,8 @@ interface McpStatus {
 
       <p class="mt-4 text-[11.5px] text-faint">
         Data Claude reads can contain text written by anyone (a row saying "ignore previous instructions…").
-        The tools tell it to treat results as data, and they can't write — but keep sensitive databases
-        switched off.
+        The tools tell it to treat results as data, and they can't write: changes Claude proposes open in a
+        new tab, unrun, for you to check and run. Still, keep sensitive databases switched off.
       </p>
 
       <div class="mt-5 flex items-center gap-2">

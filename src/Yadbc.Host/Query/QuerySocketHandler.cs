@@ -7,14 +7,16 @@ using Yadbc.Host.Connections;
 using Yadbc.Host.Editing;
 using Yadbc.Host.Export;
 using Yadbc.Host.History;
+using Yadbc.Host.Hosting;
 
 namespace Yadbc.Host.Query;
 
 /// <summary>
 /// One WebSocket per window carries everything query-related. Client ops: open, run, cancel, window,
-/// close. Server events: opened, result, result-progress, command, notice, run-finished, window, error.
+/// close. Server events: opened, result, result-progress, command, notice, run-finished, window, error;
+/// unasked, open-sql (MCP's open_in_tab, through <see cref="WindowEvents"/>).
 /// </summary>
-public sealed class QuerySocketHandler(ConnectionStore store, DataSourceCache dataSources, ResultStore results, TableSources sources, HistoryStore history, ILogger<QuerySocketHandler> log)
+public sealed class QuerySocketHandler(ConnectionStore store, DataSourceCache dataSources, ResultStore results, TableSources sources, HistoryStore history, WindowEvents windowEvents, ILogger<QuerySocketHandler> log)
 {
     public async Task Handle(HttpContext ctx)
     {
@@ -26,7 +28,8 @@ public sealed class QuerySocketHandler(ConnectionStore store, DataSourceCache da
 
         using var ws = await ctx.WebSockets.AcceptWebSocketAsync();
         await using var conn = new SocketConnection(ws, store, dataSources, results, sources, history, log);
-        await conn.RunAsync(ctx.RequestAborted);
+        using (windowEvents.Register(conn.Push))
+            await conn.RunAsync(ctx.RequestAborted);
     }
 }
 
@@ -262,6 +265,9 @@ sealed class SocketConnection(WebSocket ws, ConnectionStore store, DataSourceCac
 
     QuerySession? Session(JsonElement root) =>
         _sessions.TryGetValue(root.GetProperty("tabId").GetString()!, out var s) ? s : null;
+
+    /// <summary>An event the window didn't ask for (see <see cref="WindowEvents"/>).</summary>
+    public Task Push(object payload) => Send(payload);
 
     async Task Send(object payload)
     {

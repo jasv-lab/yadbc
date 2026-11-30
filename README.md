@@ -126,6 +126,8 @@ yadbc can expose your connections to Claude Code as an MCP server — read-only,
 
 Tools: `list_connections`, `describe_schema`, `run_query`, `explain_query`, `suggest_indexes`, `get_activity`. Every query runs in a rolled-back read-only transaction and shows up in yadbc's History as "Claude".
 
+For anything it can't run itself (an UPDATE, a migration), Claude uses `open_in_tab`: the SQL lands in a new yadbc tab, **not run**, for you to read and run. Prod tabs open read-only as always.
+
 ## License
 
 MIT — see [LICENSE](LICENSE).

@@ -128,6 +128,8 @@ export type ServerEvent =
     }
   | { ev: 'error'; message: string; tabId?: string }
   | { ev: 'socket-reset' }
+  /** MCP's open_in_tab: SQL for a new tab, never run. */
+  | { ev: 'open-sql'; connectionId: string; sql: string; title: string }
 
 export type ClientOp =
   | { op: 'open'; tabId: string; connectionId: string }

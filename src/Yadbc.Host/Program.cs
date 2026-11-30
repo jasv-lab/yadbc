@@ -69,6 +69,7 @@ public static class Program
         builder.Services.AddSingleton<TeamAiSettings>();
         builder.Services.AddSingleton<SharedSnippets>();
         builder.Services.AddSingleton<DataSourceCache>();
+        builder.Services.AddSingleton<WindowEvents>();
         builder.Services.AddSingleton<QuerySocketHandler>();
         builder.Services.AddSingleton<ResultStore>();
         builder.Services.AddSingleton<HistoryStore>();

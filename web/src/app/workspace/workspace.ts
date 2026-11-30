@@ -239,12 +239,16 @@ export class Workspace {
     this.activeTabId.set((tabs[active] ?? tabs[0])?.id ?? null)
   }
 
-  openTab(connection: ConnectionProfile, sql = '', options: { autoRun?: boolean } = {}) {
+  openTab(connection: ConnectionProfile, sql = '', options: { autoRun?: boolean; title?: string } = {}) {
     const n = this.editorTabs().filter((t) => t.connection.id === connection.id).length + 1
     const tab = new EditorTab(
       `t${++tabSeq}`,
       connection,
-      n > 1 ? `${connection.name} (${n})` : connection.name,
+      options.title
+        ? `${options.title} · ${connection.name}`
+        : n > 1
+          ? `${connection.name} (${n})`
+          : connection.name,
     )
     tab.initialSql = sql
     tab.text.set(sql)
@@ -492,6 +496,17 @@ export class Workspace {
       }
       case 'session': {
         this.tab(e.tabId)?.session.set(e.info)
+        return
+      }
+      case 'open-sql': {
+        // Claude's SQL, for the user to read and run: never auto-run, prod opens read-only as usual.
+        const open = () => {
+          const connection = this.connections.get(e.connectionId)
+          if (connection) this.openTab(connection, e.sql, { title: e.title })
+          return !!connection
+        }
+        // A connection added since the list was loaded (e.g. through the API): reload, then open.
+        if (!open()) this.connections.reload().subscribe(() => open())
         return
       }
       case 'socket-reset': {

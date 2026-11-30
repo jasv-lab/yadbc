@@ -9,18 +9,20 @@ using Npgsql;
 using Yadbc.Host.Catalog;
 using Yadbc.Host.Connections;
 using Yadbc.Host.History;
+using Yadbc.Host.Hosting;
 using Yadbc.Host.Query;
 
 namespace Yadbc.Host.Mcp;
 
 /// <summary>
 /// What Claude (or any MCP client) can do: read-only, and only on connections allowed for MCP.
-/// Queries run over the catalog pool — whose sessions are already `default_transaction_read_only` —
+/// The one way past read-only is a person: open_in_tab puts SQL (writes too) into a new yadbc tab,
+/// unrun, for the user to read and run themselves. Queries run over the catalog pool — whose sessions are already `default_transaction_read_only` —
 /// inside `BEGIN READ ONLY` that is always rolled back, with a statement timeout. Every query is
 /// recorded in the query history (kind "mcp").
 /// </summary>
 [McpServerToolType]
-public sealed partial class YadbcTools(ConnectionStore store, DataSourceCache sources, HistoryStore history)
+public sealed partial class YadbcTools(ConnectionStore store, DataSourceCache sources, HistoryStore history, WindowEvents window)
 {
     const int DefaultRows = 100;
     const int MaxRows = 1000;
@@ -223,6 +225,28 @@ public sealed partial class YadbcTools(ConnectionStore store, DataSourceCache so
                 query = r.IsDBNull(9) ? null : r.GetString(9),
             });
         return JsonSerializer.Serialize(new { sessions }, Json);
+    }
+
+    const int MaxTabSql = 200_000;
+
+    [McpServerTool(Name = "open_in_tab", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
+    [Description("Opens SQL in a new yadbc editor tab for the user to review and run themselves — it is NOT run. " +
+                 "Use it for anything run_query can't do (UPDATE / INSERT / DELETE / DDL, a migration script) or for a " +
+                 "query the user wants to keep working on. Any number of statements. Prod tabs open read-only; the user " +
+                 "unlocks them to write. Tell the user the tab is waiting for them.")]
+    public async Task<string> OpenInTab(
+        [Description("Connection id or name, from list_connections")] string connection,
+        [Description("The SQL to put in the editor; comments are welcome (explain what it does and why)")] string sql,
+        [Description("Short tab title, e.g. 'Fix duplicate emails' (optional)")] string? title = null)
+    {
+        var profile = Resolve(connection);
+        if (string.IsNullOrWhiteSpace(sql)) throw new McpException("No SQL to open.");
+        if (sql.Length > MaxTabSql) throw new McpException($"That's more than {MaxTabSql:N0} characters; split it up.");
+        var name = string.IsNullOrWhiteSpace(title) ? "Claude" : title.Trim() is { Length: > 60 } t ? t[..60] + "…" : title.Trim();
+        var windows = await window.SendAsync(new { ev = "open-sql", connectionId = profile.Id, sql, title = name });
+        if (windows == 0) throw new McpException("yadbc's window isn't open, so there's no tab to put it in. Show the SQL to the user instead.");
+        return $"Opened in a new yadbc tab \"{name} · {profile.Name}\" ({profile.Env.ToString().ToLowerInvariant()}). " +
+               "It has not run: the user reviews it and runs it" + (profile.Env == ConnectionEnv.Prod ? " (after unlocking the read-only prod tab)." : ".");
     }
 
     ConnectionProfile Resolve(string connection)
