@@ -21,8 +21,11 @@ public static class DesktopWindow
     public static async Task<(bool hasWindow, string? path)> ChooseSaveFileAsync(string title, string suggestedName, string filterName, string extension)
     {
         if (_window is not { } window) return (false, null);
-        var start = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), suggestedName);
-        var path = await window.ShowSaveFileAsync(title, start, [(filterName, [$"*{extension}"])]);
+        if (OperatingSystem.IsWindows())
+            return (true, await WindowsSaveDialog.ShowAsync(window.WindowHandle, title, suggestedName, filterName, extension));
+        // Photino's dialog can't pre-fill a name, and needs a folder that exists (a file path shows nothing).
+        var folder = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+        var path = await window.ShowSaveFileAsync(title, Directory.Exists(folder) ? folder : null, [(filterName, [$"*{extension}"])]);
         if (string.IsNullOrWhiteSpace(path)) return (true, null);
         // Some platforms hand back the name without the filter's extension.
         return (true, Path.HasExtension(path) ? path : path + extension);

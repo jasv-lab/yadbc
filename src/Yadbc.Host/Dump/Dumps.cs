@@ -141,11 +141,15 @@ public sealed partial class Dumps(ConnectionStore store, DataSourceCache sources
         var profile = store.Get(req.ConnectionId) ?? throw new DumpException("Unknown connection.");
         if (req.Format is not ("plain" or "custom")) throw new DumpException("Format is plain or custom.");
         if (req.Content is not ("all" or "schema" or "data")) throw new DumpException("Content is all, schema or data.");
-        if (string.IsNullOrWhiteSpace(req.Path) || !System.IO.Path.IsPathFullyQualified(req.Path))
+        var path = (req.Path ?? "").Trim().Trim('"');
+        if (path.Length == 0 || !System.IO.Path.IsPathFullyQualified(path))
             throw new DumpException("Choose where to save the dump (a full path).");
-        var folder = System.IO.Path.GetDirectoryName(req.Path);
+        // A folder: the suggested name inside it. No extension: the format's (a bare "dump" is a file nobody recognises).
+        if (Directory.Exists(path)) path = System.IO.Path.Combine(path, SuggestedName(req.ConnectionId, req.Schema, req.Format));
+        else if (!System.IO.Path.HasExtension(path)) path += req.Format == "custom" ? ".dump" : ".sql";
+        var folder = System.IO.Path.GetDirectoryName(path);
         if (folder is null || !Directory.Exists(folder)) throw new DumpException($"The folder {folder} doesn't exist.");
-        if (_jobs.Values.Any(j => j.Running && string.Equals(j.Path, req.Path, StringComparison.OrdinalIgnoreCase)))
+        if (_jobs.Values.Any(j => j.Running && string.Equals(j.Path, path, StringComparison.OrdinalIgnoreCase)))
             throw new DumpException("A dump into that file is already running.");
 
         var tool = Find(req.PgDump) ?? throw new DumpException(string.IsNullOrWhiteSpace(req.PgDump) ? NotFound : NotAPgDump(req.PgDump));
@@ -165,7 +169,7 @@ public sealed partial class Dumps(ConnectionStore store, DataSourceCache sources
         string[] args =
         [
             "--host", host, "--port", port.ToString(), "--username", profile.Username, "--dbname", profile.Database,
-            "--file", req.Path, "--format", req.Format == "custom" ? "custom" : "plain",
+            "--file", path, "--format", req.Format == "custom" ? "custom" : "plain",
             "--no-password", // never sit waiting for a prompt nobody sees
             "--verbose", // one stderr line per object: the progress the UI shows
         ];
@@ -179,7 +183,7 @@ public sealed partial class Dumps(ConnectionStore store, DataSourceCache sources
         psi.Environment["PGAPPNAME"] = "yadbc (dump)";
         psi.Environment["PGCONNECT_TIMEOUT"] = "10";
 
-        var job = new Job(Guid.NewGuid().ToString("n")[..12], req.Path);
+        var job = new Job(Guid.NewGuid().ToString("n")[..12], path);
         try
         {
             job.Process = Process.Start(psi) ?? throw new DumpException("pg_dump didn't start.");
@@ -190,7 +194,7 @@ public sealed partial class Dumps(ConnectionStore store, DataSourceCache sources
         }
         ChildProcessJob.Add(job.Process); // dies with yadbc instead of writing on
         _jobs[job.Id] = job;
-        log.LogInformation("Dump {Id}: {Tool} {Version} → {Path}", job.Id, tool.Path, tool.Version, req.Path);
+        log.LogInformation("Dump {Id}: {Tool} {Version} → {Path}", job.Id, tool.Path, tool.Version, path);
         _ = job.WatchAsync(log);
         return job.Status();
     }
